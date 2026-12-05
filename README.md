@@ -11,14 +11,14 @@ REFERENCE:     Alex Muellner; Alireza Fadai.
 
 DESCRIPTION:   This algorithm is designed to identify optimized variants
                of TCC floor systems with a contiuous compound, employing 
-               a brute-force approach based on the difference equations
-               procedure.
+               a brute-force approach based on the finite difference
+               method.
                The program is structured around the main file
                'Mainfile.m', which interacts with several additional
                function files. The boundary conditions are defined in
                'Mainfile.m'. The individual calculations of the internal
-               forces and deflections, based on the difference equation
-               procedure, are then carried out in the respective function
+               forces and deflections, based on the finite difference
+               method, are then carried out in the respective function
                files. The resulting values are subsequently transferred
                back to 'Mainfile.m' for further processing and plotting.
                
