@@ -1,6 +1,6 @@
 function out4 = Function_tinf_B(params)
 %%-------------------------------------------------------------------------
-% Difference equations procedure for t=inf and
+% Finite difference method for t=inf and
 % load combination qEd = 1.35*(gk_t+gk_fw+gk_c+gk_fi)+1.5*qk (determination
 % of gamma)
 %%-------------------------------------------------------------------------
@@ -238,8 +238,8 @@ A_c_mm2 = A_c*100;
 gamma = (E_t_t0*A_t_mm2*E_t_t0*I_t_mm4*N_t)/(E_c_t0*A_c_mm2*(E_t_t0*A_t_mm2*M_t*z_mm-E_t_t0*I_t_mm4*N_t));
 
 %%-------------------------------------------------------------------------
-% Difference equations procedure for t=inf and
-% load combination qEdqs = (gk_t+gk_fw+gk_c+gk_fi)+params.psi2*qk+pslD 
+% Finite difference method for t=inf and
+% load combination qEdqs = (gk_t+gk_fw+gk_c+gk_fi)+params.psi2*qk+pind 
 %%-------------------------------------------------------------------------
 
 %% Input parameters and preliminary calculations---------------------------
@@ -272,18 +272,18 @@ E_t_tinf = E_t_t0/(1+psi_t*kdef); %N/mm2
 
 Delta_epsilon = params.Delta_epsilon;
 
-CpslD = z_mm*pi^2*(E_c_tinf*A_c_mm2*E_t_tinf*A_t_mm2*gamma)/(((l*1000)^2)*(E_c_tinf*A_c_mm2+E_t_tinf*A_t_mm2));
-pslD = Delta_epsilon*CpslD;
-qEdqs = (gk_t+gk_fw+gk_c+gk_fi)+params.psi2*qk+pslD;
+Cpind = z_mm*pi^2*(E_c_tinf*A_c_mm2*E_t_tinf*A_t_mm2*gamma)/(((l*1000)^2)*(E_c_tinf*A_c_mm2+E_t_tinf*A_t_mm2));
+pind = Delta_epsilon*Cpind;
+qEdqs = (gk_t+gk_fw+gk_c+gk_fi)+params.psi2*qk+pind;
 qqs = (gk_t+gk_fw+gk_c+gk_fi)+params.psi2*qk;
 
-CIslD = (pslD+qqs)/((E_c_tinf*A_c_mm2+E_t_tinf*A_t_mm2)/(E_c_tinf*A_c_mm2*gamma+E_t_tinf*A_t_mm2)*pslD+qqs);
+CIind = (pind+qqs)/((E_c_tinf*A_c_mm2+E_t_tinf*A_t_mm2)/(E_c_tinf*A_c_mm2*gamma+E_t_tinf*A_t_mm2)*pind+qqs);
 
-E_c_tinf = E_c_t0/(1+psi_c*phi_end_c)*CIslD;
-E_t_tinf = E_t_t0/(1+psi_t*kdef)*CIslD;
+E_c_tinf = E_c_t0/(1+psi_c*phi_end_c)*CIind;
+E_t_tinf = E_t_t0/(1+psi_t*kdef)*CIind;
 
 % Shear connectors
-c_l0 = params.c_ser/(1+psi_sc*2*kdef)*CIslD;
+c_l0 = params.c_ser/(1+psi_sc*2*kdef)*CIind;
 
 if params.sc_arrangement == 1
     slope_k = c_l0/(l/2);    

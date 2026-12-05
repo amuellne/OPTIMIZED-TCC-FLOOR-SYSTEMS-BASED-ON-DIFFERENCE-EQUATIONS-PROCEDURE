@@ -1,6 +1,6 @@
 %%-------------------------------------------------------------------------
-% ALGORITHM FOR OPTIMIZED TCC FLOOR SYSTEMS BASED ON DIFFERENCE EQUATIONS
-% PROCEDURE 
+% ALGORITHM FOR OPTIMIZED TCC FLOOR SYSTEMS BASED ON FINITE DIFFERENCE
+% METHOD 
 %%-------------------------------------------------------------------------
 %
 % REFERENCE:     Alex Muellner; Alireza Fadai.
@@ -11,14 +11,14 @@
 %
 % DESCRIPTION:   This algorithm is designed to identify optimized variants
 %                of TCC floor systems with a contiuous compound, employing 
-%                a brute-force approach based on the difference equations
-%                procedure.
+%                a brute-force approach based on the finite difference
+%                method.
 %                The program is structured around the main file
 %                'Mainfile.m', which interacts with several additional
 %                function files. The boundary conditions are defined in
 %                'Mainfile.m'. The individual calculations of the internal
-%                forces and deflections, based on the difference equation
-%                procedure, are then carried out in the respective function
+%                forces and deflections, based on the finite difference
+%                method, are then carried out in the respective function
 %                files. The resulting values are subsequently transferred
 %                back to 'Mainfile.m' for further processing and plotting.
 %
@@ -26,8 +26,16 @@
 % INSTITUTION:   Department of Structural Design and Timber Engineering,
 %                Vienna University of Technology (TU Wien)
 %
-% VERSION:       1.0
-% DATE:          2026-11-02
+% VERSION:       1.2
+% DATE:          2026-12-05
+%
+% REVISIONS:     Revision made from previous versions to version 1.2: 
+%                Adaption of values for k0, addition of factor
+%                (K0/params.Kser_t0) for calculation of number of shear
+%                connectors, separation of Mesh_size in two dimensions,
+%                condition for params.sc_arrangement == 3 is adapted, 
+%                Proof_t_shear_t0 is added to Calculation overall proof, 
+%                Used terminology is partially adapted.
 %
 % COPYRIGHT:     Copyright (c) 2026 Alex Muellner
 %                All rights reserved.
@@ -37,13 +45,13 @@
 % REQUIREMENTS:  MATLAB R2024b or later (backward compatibility not 
 %                guaranteed). No additional toolboxes or libraries needed.
 %
-% NOTES:         Version 1.0 is explicitly designed for a uniformly
+% NOTES:         This version is explicitly designed for a uniformly
 %                distributed load comprising a varying structural self
 %                weight gk, a fixed load due to finishes gk,fi and one
 %                leading live load qk. Deviations from this loading 
 %                configuration can be implemented in the respective 
 %                function files.
-%                The plot properties in Version 1.0 are explicitly defined
+%                The plot properties in this version are explicitly defined
 %                for a specific example presented in the reference 
 %                publication and must be manually adjusted to accommodate
 %                varying boundary conditions.
@@ -95,13 +103,14 @@ ax1handle=axes;
 
 %% Economical or ecological assessment properties--------------------------
 
-CalculationType = 1; % 1=Calculation costs, 2=Calculation OI3_con-indices
+CalculationType = 2; % 1=Calculation costs, 2=Calculation OI3_con-indices
 
-Mesh_size = 100; % Bi-directional mesh size within the brute force computation (e.g. 100=fast - overall routine time about 5-10 sec., 200=medium fast - overall routine time about 20-30 sec., 1000=slow - overall routine time about 500-600 sec.)
+Mesh_size_h_t = 100; % Bi-directional mesh size within the brute force computation (e.g. 100=fast - overall routine time about 5-10 sec., 200=medium fast - overall routine time about 20-30 sec., 1000=slow - overall routine time about 500-600 sec.)
+Mesh_size_c_ser = 100;
 
 %% Plot properties results-------------------------------------------------
 
-IllustrationType = 3; % 1=only feasibility boundary, 2=only proof-related curves, 3=feasibility boundary and proof-related curves
+IllustrationType = 2; % 1=only feasibility boundary, 2=only proof-related curves, 3=feasibility boundary and proof-related curves
 
 %% System parameters and boundary conditions-------------------------------
 
@@ -156,6 +165,7 @@ params.phi_c_ser = 1; % Joint stiffness ratio if params.sc_arrangement = 3 (para
 s_min = 8; % Minimum distance between the shear connectors [cm]
 s_max = 20; % Maximum distance between the shear connectors [cm]
 
+K0 = 200; % Reference SLS Slip modulus at t=0 [kN/cm]
 params.Kser_t0 = 200; % SLS Slip modulus at t=0 [kN/cm]
 params.Ku_Kser = 2/3; % Relation Ku/Kser [-]
 
@@ -212,32 +222,11 @@ c_ser_max = params.Kser_t0/s_min; % Maximum joint stiffness [kN/cm2]
 params.phi_c_ser_flipped = (1-params.phi_c_ser); % Flipped joint stiffness ratio if params.sc_arrangement = 3
 
 if params.sc_arrangement == 1
-    k0 = 1.0833; % Slope of a reference system
+    k0 = 1.00; % Slope of a reference system
 elseif params.sc_arrangement == 2
     k0 = 2;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0
-    k0 = 2;   
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.1
-    k0 = 1.9083;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.2
-    k0 = 1.8167;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.3
-    k0 = 1.725;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.4
-    k0 = 1.6333;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.5
-    k0 = 1.5417;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.6
-    k0 = 1.45;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.7
-    k0 = 1.3583;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.8
-    k0 = 1.2666;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 0.9
-    k0 = 1.1749;
-elseif params.sc_arrangement == 3 && params.phi_c_ser_flipped == 1
-    k0 = 1.0833;
-else
+elseif params.sc_arrangement == 3
+    k0 = 1 + params.phi_c_ser;
 end
 
 % Paramters Costs
@@ -250,18 +239,21 @@ CO_fl = CO_fl*10^-4; % Costs floor construction [€/cm2]
 Delta_h_t = h_t_max-h_t_min;
 Delta_c_ser = c_ser_max-c_ser_min;
 
-%% Main computation with difference equations procedure (brute force)------
+delta_h_t = Delta_h_t/Mesh_size_h_t;
+delta_c_ser = Delta_c_ser/Mesh_size_c_ser;
+
+%% Main computation with finite difference method (brute force)------
 
 %% Calculation overall proof (feasibilty boundary)-------------------------
 
 % Calculate related full spectrum of results-------------------------------
-Results_overall = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results_overall = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out = Function_t0_A(params);
         out2 = Function_t0_B(params);
@@ -277,20 +269,24 @@ for j = 0:Mesh_size
         Proof_t_long_t0 = out.Proof_t_long_t0;
         Proof_t_long_tinf = out3.Proof_t_long_tinf;
         Proof_ovsyst_vib_t0 = out2.Proof_ovsyst_vib_t0;
+        Proof_t_shear_t0 = out.Proof_t_shear_t0;
         Proof_t_shear_tinf = out3.Proof_t_shear_tinf;
-        if  CalculationType == 1 && (Proof_sc_t0 <= 1) && (Proof_sc_tinf <= 1) && (Proof_c_comp_t0 <= 1) && (Proof_c_comp_tinf <= 1) && (Proof_ovsyst_w_t0 <= 1) && (Proof_ovsyst_w_tinf <= 1) && (Proof_t_long_t0 <= 1) && (Proof_t_long_tinf <= 1) && (Proof_ovsyst_vib_t0 <= 1) && (Proof_t_shear_tinf <= 1); 
-            Results_overall(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100+CO_re*params.b_c*params.l*100+CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+        if  CalculationType == 1 && (Proof_sc_t0 <= 1) && (Proof_sc_tinf <= 1) && (Proof_c_comp_t0 <= 1) && (Proof_c_comp_tinf <= 1) && (Proof_ovsyst_w_t0 <= 1) && (Proof_ovsyst_w_tinf <= 1) && (Proof_t_long_t0 <= 1) && (Proof_t_long_tinf <= 1) && (Proof_ovsyst_vib_t0 <= 1) && (Proof_t_shear_tinf <= 1) && (Proof_t_shear_t0 <= 1); 
+            Results_overall(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100+CO_re*params.b_c*params.l*100+CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results_h_t(i+1,j+1) = params.h_t;
+            Results_c_ser(i+1,j+1) = params.c_ser;
+             
         elseif CalculationType == 2 && (Proof_sc_t0 <= 1) && (Proof_sc_tinf <= 1) && (Proof_c_comp_t0 <= 1) && (Proof_c_comp_tinf <= 1) && (Proof_ovsyst_w_t0 <= 1) && (Proof_ovsyst_w_tinf <= 1) && (Proof_t_long_t0 <= 1) && (Proof_t_long_tinf <= 1) && (Proof_ovsyst_vib_t0 <= 1) && (Proof_t_shear_tinf <= 1);
-            Results_overall(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results_overall(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results_h_t(i+1,j+1) = params.h_t;
+            Results_c_ser(i+1,j+1) = params.c_ser;
         else    
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_overall_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results_overall,1)
+    for i=1:size(Results_overall,2)
 
         k=0;
 
@@ -301,8 +297,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_overall_Line(1,i)=Results_overall(j,i);
-                Results_overall_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_overall_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_overall_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_overall_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -319,7 +315,7 @@ end
 minValue = min(Results_overall(:));
 [row, column] = find(Results_overall == minValue);
 
-Minimum = [(column-1)*Delta_c_ser/Mesh_size+c_ser_min, (row-1)*Delta_h_t/Mesh_size+h_t_min, minValue];
+Minimum = [(column-1)*Delta_c_ser/Mesh_size_c_ser+c_ser_min, (row-1)*Delta_h_t/Mesh_size_h_t+h_t_min, minValue];
 
 Time_minimum = toc(tic_minimum);
 
@@ -342,30 +338,28 @@ hold on;
 %% Calculation and output Proof shear connectors - resistance shear t=0----
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out = Function_t0_A(params);
         % Results from function(s)
         Proof_sc_t0 = out.Proof_sc_t0;
         if  CalculationType == 1 && (Proof_sc_t0 <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_sc_t0 <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else     
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -376,8 +370,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -397,30 +391,28 @@ end
 %% Calculation and output Proof shear connectors - resistance shear t=inf--
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out3 = Function_tinf_A(params);
         % Results from function(s)
         Proof_sc_tinf = out3.Proof_sc_tinf;
         if  CalculationType == 1 && (Proof_sc_tinf <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_sc_tinf <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -431,8 +423,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -452,30 +444,28 @@ end
 %% Calculation and output Proof concrete - stress compression t=0----------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out = Function_t0_A(params);
         % Results from function(s)
         Proof_c_comp_t0 = out.Proof_c_comp_t0;
         if  CalculationType == 1 && (Proof_c_comp_t0 <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_c_comp_t0 <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -486,8 +476,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -507,30 +497,28 @@ end
 %% Calculation and output Proof concrete - stress compression t=inf--------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out3 = Function_tinf_A(params);
         % Results from function(s)
         Proof_c_comp_tinf = out3.Proof_c_comp_tinf;
         if  CalculationType == 1 && (Proof_c_comp_tinf <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_c_comp_tinf <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -541,8 +529,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -562,30 +550,28 @@ end
 %% Calculation and output Proof timber - stress longitudinal t=0-----------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out = Function_t0_A(params);
         % Results from function(s)
         Proof_t_long_t0 = out.Proof_t_long_t0;
         if  CalculationType == 1 && (Proof_t_long_t0 <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_t_long_t0 <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -596,8 +582,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -617,30 +603,28 @@ end
 %% Calculation and output Proof timber - stress longitudinal t=inf---------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out3 = Function_tinf_A(params);
         % Results from function(s)
         Proof_t_long_tinf = out3.Proof_t_long_tinf;
         if  CalculationType == 1 && (Proof_t_long_tinf <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_t_long_tinf <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -651,8 +635,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -672,30 +656,28 @@ end
 %% Calculation and output Proof timber - stress shear t=0------------------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out = Function_t0_A(params);
         % Results from function(s)
         Proof_t_shear_t0 = out.Proof_t_shear_t0;
         if  CalculationType == 1 && (Proof_t_shear_t0 <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_t_shear_t0 <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -706,8 +688,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -727,30 +709,28 @@ end
 %% Calculation and output Proof timber - stress shear t=inf----------------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out3 = Function_tinf_A(params);
         % Results from function(s)
         Proof_t_shear_tinf = out3.Proof_t_shear_tinf;
         if  CalculationType == 1 && (Proof_t_shear_tinf <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_t_shear_tinf <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -761,8 +741,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -782,31 +762,29 @@ end
 %% Calculation and output Proof overall system - deflection t=0------------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out = Function_t0_A(params);
         out2 = Function_t0_B(params);
         % Results from function(s)
         Proof_ovsyst_w_t0 = out2.Proof_ovsyst_w_t0;      
         if  CalculationType == 1 && (Proof_ovsyst_w_t0 <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_ovsyst_w_t0 <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -817,8 +795,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -838,30 +816,28 @@ end
 %% Calculation and output Proof overall system - deflection t=inf----------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out4 = Function_tinf_B(params);
         % Results from function(s)
         Proof_ovsyst_w_tinf = out4.Proof_ovsyst_w_tinf;      
         if  CalculationType == 1 && (Proof_ovsyst_w_tinf <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_ovsyst_w_tinf <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -872,8 +848,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -893,30 +869,28 @@ end
 %% Calculation and output Proof overall system - vibration t=0-------------
 
 % Calculate related full spectrum of results-------------------------------
-Results = nan(Mesh_size+1,Mesh_size+1);
-for j = 0:Mesh_size
+Results = nan(Mesh_size_h_t+1,Mesh_size_c_ser+1);
+for j = 0:Mesh_size_c_ser
     count=0;
-    for i = Mesh_size:-1:0
+    for i = Mesh_size_h_t:-1:0
         % Parameters for function(s)
-        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size);
-        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size);
+        params.h_t = h_t_min+i*(Delta_h_t/Mesh_size_h_t);
+        params.c_ser = c_ser_min+j*(Delta_c_ser/Mesh_size_c_ser);
         % Access to function(s)
         out2 = Function_t0_B(params);
         % Results from function(s)
         Proof_ovsyst_vib_t0 = out2.Proof_ovsyst_vib_t0;
         if  CalculationType == 1 && (Proof_ovsyst_vib_t0 <= 1); 
-            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
+            Results(i+1,j+1) = CO_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)+CO_t*params.b_t*params.l*100*params.h_t+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100+CO_t*params.b_c*params.Delta_e*params.l*100;
         elseif CalculationType == 2 && (Proof_ovsyst_vib_t0 <= 1);
-            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser/(params.b_c/100*params.l)+AP_fl-0.21));
+            Results(i+1,j+1) = 1/3*(0.1*(PENRT_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t*params.h_t*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4*params.c_ser*(K0/params.Kser_t0)/(params.b_c/100*params.l)+AP_fl-0.21));
         else
             break;
         end
     end
 
     % Cut to resultline----------------------------------------------------
-    Results_Line = zeros (3,Mesh_size+1);
-
-    for i=1:size(Results,1)
+    for i=1:size(Results,2)
 
         k=0;
 
@@ -927,8 +901,8 @@ for j = 0:Mesh_size
 
                 else
                 Results_Line(1,i)=Results(j,i);
-                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size+h_t_min;
-                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size+c_ser_min;
+                Results_Line(2,i)=(j-1)*(h_t_max-h_t_min)/Mesh_size_h_t+h_t_min;
+                Results_Line(3,i)=(i-1)*(c_ser_max-c_ser_min)/Mesh_size_c_ser+c_ser_min;
                     k=1;
                 end
             end
@@ -962,9 +936,9 @@ y=h_t_min:.5:h_t_max;
 [X,Y] = meshgrid(x,y);
 
 if CalculationType == 1
-    Z = CO_sc*k0*params.l/4.*X+CO_t*params.b_t*params.l*100.*Y+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100 + CO_t*params.b_c*params.Delta_e*params.l*100;
+    Z = CO_sc*k0*(K0/params.Kser_t0)*params.l/4.*X+CO_t*params.b_t*params.l*100.*Y+CO_c*params.b_c*params.h_c*params.l*100 + CO_re*params.b_c*params.l*100 + CO_fl*params.b_c*params.l*100 + CO_t*params.b_c*params.Delta_e*params.l*100;
 elseif CalculationType == 2
-    Z = 1/3*(0.1*(PENRT_t*params.unitweight_t.*Y*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*params.l/4.*X/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t.*Y*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*params.l/4.*X/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t.*Y*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*params.l/4.*X/(params.b_c/100*params.l)+AP_fl-0.21));
+    Z = 1/3*(0.1*(PENRT_t*params.unitweight_t.*Y*params.b_t/(100*(params.b_c/100))+PENRT_c_re*params.unitweight_c*params.h_c+PENRT_t*params.unitweight_t*params.Delta_e+PENRT_sc*k0*(K0/params.Kser_t0)*params.l/4.*X/(params.b_c/100*params.l)+PENRT_fl-500)+0.5*(GWP_t*params.unitweight_t.*Y*params.b_t/(100*(params.b_c/100))+GWP_c_re*params.unitweight_c*params.h_c+GWP_t*params.unitweight_t*params.Delta_e+GWP_sc*k0*(K0/params.Kser_t0)*params.l/4.*X/(params.b_c/100*params.l)+GWP_fl+50)+400*(AP_t*params.unitweight_t.*Y*params.b_t/(100*(params.b_c/100))+AP_c_re*params.unitweight_c*params.h_c+AP_t*params.unitweight_t*params.Delta_e+AP_sc*k0*(K0/params.Kser_t0)*params.l/4.*X/(params.b_c/100*params.l)+AP_fl-0.21));
 end
 
 % Generate plot values for feasible and infeasible solution sets-----------
@@ -1021,7 +995,7 @@ if CalculationType == 1
     zlim([zmin zmax]);
     xlabel({'Joint stiffness $c_{ser}$ [kN/cm$^2$]';' based on $K_{ser}$(t=0)'},'rotation', 21, 'Position', [17.0,-8,zmin]);
     ylabel('Timber height $h_{t}$ [cm]','rotation',-32, 'Position', [8,75,zmin]);
-    zlabel('Overall Costs $CO_{ov}$ [Euro]');
+    zlabel('Overall costs $CO_{ov}$ [Euro]');
 elseif CalculationType == 2
     zmin=14.5;
     zmax=20;
@@ -1072,4 +1046,4 @@ Time_plot = Time_overall-Time_minimum;
 fprintf('Time to plot            = %.2f sec\n', Time_plot);
 fprintf('Overall time            = %.2f sec\n', Time_overall);
 
-clearvars -except Minimum;
+clearvars -except Minimum Results_overall Results_h_t Results_c_ser delta_h_t delta_c_ser;

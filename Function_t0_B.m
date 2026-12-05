@@ -1,6 +1,6 @@
 function out2 = Function_t0_B(params)
 %%-------------------------------------------------------------------------
-% Difference equations procedure for t=0 and
+% Finite difference method for t=0 and
 % load combination qchar = (gk_t+gk_fw+gk_c+gk_fi)+qk
 %%-------------------------------------------------------------------------
 
